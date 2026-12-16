@@ -13,6 +13,10 @@ bp = Blueprint("auth", __name__, url_prefix="/auth")
 
 TOKEN_MAX_AGE = 3600  # seconds (SR-2)
 MIN_PASSWORD_LEN = 12  # SR-1
+MAX_USERNAME_LEN = 64  # SR-6
+GENERIC_LOGIN_ERROR = "invalid username or password"  # SR-5: never reveal which part was wrong
+# Compared against when the user doesn't exist, so timing doesn't reveal valid usernames.
+_DUMMY_HASH = generate_password_hash("dummy-password-for-timing")
 
 
 def _serializer() -> URLSafeTimedSerializer:
@@ -45,6 +49,8 @@ def register():
     username, password = data.get("username"), data.get("password")
     if not isinstance(username, str) or not isinstance(password, str):
         return jsonify(error="username and password are required"), 400
+    if not 1 <= len(username) <= MAX_USERNAME_LEN:
+        return jsonify(error=f"username must be 1-{MAX_USERNAME_LEN} characters"), 400
     if len(password) < MIN_PASSWORD_LEN:
         return jsonify(error=f"password must be at least {MIN_PASSWORD_LEN} characters"), 400
     try:
@@ -62,11 +68,12 @@ def register():
 def login():
     data = request.get_json(silent=True) or {}
     username, password = data.get("username"), data.get("password")
+    if not isinstance(username, str) or not isinstance(password, str):
+        return jsonify(error=GENERIC_LOGIN_ERROR), 401
     row = get_db().execute(
         "SELECT id, password_hash FROM users WHERE username = ?", (username,)
     ).fetchone()
-    if row is None:
-        return jsonify(error="no such user"), 401
-    if not check_password_hash(row["password_hash"], password or ""):
-        return jsonify(error="wrong password"), 401
+    stored_hash = row["password_hash"] if row else _DUMMY_HASH
+    if not check_password_hash(stored_hash, password) or row is None:
+        return jsonify(error=GENERIC_LOGIN_ERROR), 401
     return jsonify(token=issue_token(row["id"]))

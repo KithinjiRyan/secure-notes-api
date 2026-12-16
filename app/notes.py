@@ -7,6 +7,21 @@ from .db import get_db
 
 bp = Blueprint("notes", __name__, url_prefix="/notes")
 
+MAX_TITLE_LEN = 200  # SR-6
+MAX_BODY_LEN = 10_000
+
+
+def _validate_note(data: dict):
+    """Return (title, body, None) if valid, else (None, None, error message)."""
+    title, body = data.get("title"), data.get("body", "")
+    if not isinstance(title, str) or not isinstance(body, str):
+        return None, None, "title and body must be strings"
+    if not 1 <= len(title) <= MAX_TITLE_LEN:
+        return None, None, f"title must be 1-{MAX_TITLE_LEN} characters"
+    if len(body) > MAX_BODY_LEN:
+        return None, None, f"body must be at most {MAX_BODY_LEN} characters"
+    return title, body, None
+
 
 def _as_dict(row) -> dict:
     return {"id": row["id"], "title": row["title"], "body": row["body"]}
@@ -24,10 +39,9 @@ def list_notes():
 @bp.post("")
 @login_required
 def create_note():
-    data = request.get_json(silent=True) or {}
-    title, body = data.get("title"), data.get("body", "")
-    if not isinstance(title, str) or not isinstance(body, str):
-        return jsonify(error="title and body must be strings"), 400
+    title, body, error = _validate_note(request.get_json(silent=True) or {})
+    if error:
+        return jsonify(error=error), 400
     db = get_db()
     cur = db.execute(
         "INSERT INTO notes (owner_id, title, body) VALUES (?, ?, ?)", (g.user_id, title, body)
@@ -56,10 +70,9 @@ def get_note(note_id: int):
 def update_note(note_id: int):
     if _get_note(note_id) is None:
         return jsonify(error="not found"), 404
-    data = request.get_json(silent=True) or {}
-    title, body = data.get("title"), data.get("body", "")
-    if not isinstance(title, str) or not isinstance(body, str):
-        return jsonify(error="title and body must be strings"), 400
+    title, body, error = _validate_note(request.get_json(silent=True) or {})
+    if error:
+        return jsonify(error=error), 400
     db = get_db()
     db.execute("UPDATE notes SET title = ?, body = ? WHERE id = ?", (title, body, note_id))
     db.commit()

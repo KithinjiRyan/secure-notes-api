@@ -30,3 +30,16 @@ def test_sr2_missing_or_forged_token_rejected(client):
 def test_sr2_valid_token_accepted(client):
     headers = register_and_login(client, "a")
     assert client.get("/notes", headers=headers).status_code == 200
+
+
+def test_sr5_login_errors_do_not_enumerate_users(client):
+    client.post("/auth/register", json={"username": "alice", "password": PASSWORD})
+    unknown = client.post("/auth/login", json={"username": "nobody", "password": PASSWORD})
+    wrong = client.post("/auth/login", json={"username": "alice", "password": "wrong-password-123"})
+    assert unknown.status_code == wrong.status_code == 401
+    assert unknown.get_json() == wrong.get_json()
+
+
+def test_sr6_username_length_limited(client):
+    r = client.post("/auth/register", json={"username": "u" * 65, "password": PASSWORD})
+    assert r.status_code == 400
