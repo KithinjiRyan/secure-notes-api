@@ -51,6 +51,8 @@ Trust boundaries: **(1)** internet → API (all input is untrusted); **(2)** API
 2. **SR-2** Signed, expiring tokens; reject missing/invalid/expired with 401. (T2)
 3. **SR-3** No string-built SQL anywhere. (T3)
 4. **SR-4** Every note query includes `owner_id = current user`. (T4, T6)
+   Must be tested on **each** of `GET /notes`, `GET /notes/<id>`, `PUT /notes/<id>`, `DELETE /notes/<id>`.
+   *(Added after VULN-001 / #3, where only the list endpoint was tested.)*
 5. **SR-5** Generic auth error messages. (T7)
 6. **SR-6** Validate type and length of all JSON input. (T9)
 7. **SR-7** CI must run SAST, dependency audit and tests on every PR. (T11, T12)
