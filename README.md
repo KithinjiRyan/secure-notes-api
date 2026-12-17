@@ -23,3 +23,5 @@ pytest -q
 | 5. Respond: IDOR (CWE-639) reported, reproduced by failing tests, fixed, logged | [Issue #3](../../issues/3), [PR #4](../../pull/4), [`docs/vulnerability-log.md`](docs/vulnerability-log.md) |
 
 > The IDOR in PR #2 was **left in deliberately** to demonstrate the find → reproduce → fix → regression-test loop.
+
+**Full write-up for reviewers:** [`docs/SDLC-WRITEUP.md`](docs/SDLC-WRITEUP.md)
